@@ -14,7 +14,7 @@
 
 ## 开发与验证
 
-- [代码结构、固定种子和验收方法](./开发说明.md)
+- [在 Creator 编辑界面、代码结构与验收方法](./开发说明.md)
 - [GitHub Desktop 保存与恢复](./开发说明.md#git-保存与恢复)
 
 `assets` 下的 TypeScript、场景和配套 `.meta` 随 Git 一起保存。`library`、`temp`、`profiles`、`build` 由 Cocos 或测试生成。
