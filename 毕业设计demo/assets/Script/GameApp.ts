@@ -1,4 +1,6 @@
-import { _decorator, Component, Label, Node, Prefab, ResolutionPolicy, Sprite, SpriteFrame, Tween, UITransform, UIOpacity, profiler, sys, tween, view } from 'cc';
+import {
+    _decorator, Component, Label, Node, Prefab, Sprite, SpriteFrame, Tween, UIOpacity, resources, sys, tween,
+} from 'cc';
 import { adjacent } from './Board';
 import { BoardView } from './BoardView';
 import { COLORS, LEVELS, validateLevels, type Level } from './Levels';
@@ -9,7 +11,7 @@ import {
 } from './Profile';
 import { child, showStars, text, wire, setButton } from './Ui';
 
-const { ccclass, property } = _decorator;
+const { ccclass } = _decorator;
 type Screen = 'menu' | 'levels' | 'role' | 'play' | 'result';
 type Choice = { title: string; select: () => void; primary?: boolean };
 const NAMES: Record<Skill, string> = { bomb: '炸弹', shuffle: '洗牌' };
@@ -37,8 +39,6 @@ export class GameApp extends Component {
     private debugApi: object | null = null;
     private attempt = 0;
 
-    @property(Node) interfaceRoot: Node | null = null;
-    @property(Prefab) piecePrefab: Prefab | null = null;
     private page!: Node;
     private pages!: Record<Screen, Node>;
     private overlay!: Node;
@@ -46,23 +46,35 @@ export class GameApp extends Component {
 
     start(): void {
         validateLevels();
-        profiler?.hideStats();
-        const root = this.interfaceRoot!;
-        const size = root.getComponent(UITransform)!.contentSize;
-        view.setDesignResolutionSize(size.width, size.height, ResolutionPolicy.SHOW_ALL);
+        const root = child(this.node, 'Interface');
         const pages = child(root, 'Pages');
         this.pages = {
             menu: child(pages, 'Menu'), levels: child(pages, 'Levels'), role: child(pages, 'Role'),
             play: child(pages, 'Play'), result: child(pages, 'Result'),
         };
         this.overlay = child(root, 'Modal');
+        const start = child(this.pages.menu, 'Start');
+        setButton(start, '正在载入', false);
+        resources.load('Piece', Prefab, (error, prefab) => {
+            if (!this.isValid) return;
+            if (error || !prefab) {
+                setButton(start, '载入失败', false);
+                text(this.pages.menu, 'Notice', '棋子资源载入失败，请重新预览。');
+                console.error('[星轨旅人] 棋子 Prefab 加载失败', error);
+                return;
+            }
+            this.mount(root, prefab);
+        });
+    }
+
+    private mount(root: Node, piecePrefab: Prefab): void {
         for (const sample of child(root, 'SpriteLibrary').children) {
             this.frames.set(sample.name, sample.getComponent(Sprite)!.spriteFrame!);
         }
         child(root, 'Backdrop').on(Node.EventType.TOUCH_END, () => {
             if (this.screen === 'play' && !this.busy && !this.modalName) this.cancelAiming();
         });
-        this.board = new BoardView(child(this.pages.play, 'Board'), this.piecePrefab!, this.frames,
+        this.board = new BoardView(child(this.pages.play, 'Board'), piecePrefab, this.frames,
             () => this.screen === 'play' && !this.busy && !this.modalName,
             (from, to) => this.boardInput(from, to), () => this.aiming, () => this.game!.loadout.skills.bomb);
         this.notice = child(this.pages.play, 'Notice').getComponent(Label)!;

@@ -55605,13 +55605,6 @@
     },
     "_enabled": true,
     "__prefab": null,
-    "interfaceRoot": {
-      "__id__": 15
-    },
-    "piecePrefab": {
-      "__uuid__": "70032cd7-47e9-4b67-837f-266a5a0e7f64",
-      "__expectedType__": "cc.Prefab"
-    },
     "_id": ""
   }
 ]

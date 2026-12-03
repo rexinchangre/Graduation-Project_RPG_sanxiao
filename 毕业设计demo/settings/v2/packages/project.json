@@ -1,3 +1,11 @@
 {
-  "__version__": "1.0.6"
+  "__version__": "1.0.6",
+  "general": {
+    "designResolution": {
+      "width": 720,
+      "height": 1080,
+      "fitWidth": true,
+      "fitHeight": true
+    }
+  }
 }
