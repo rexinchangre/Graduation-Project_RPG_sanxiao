@@ -91,7 +91,26 @@ function run() {
     ice.board[right] = piece(Piece.Vertical, 1);
     const combined = ice.play(swap(firstIce, right));
     assert.equal(combined.rounds[0].beforeFall.ice[firstIce], 1);
+    assert.equal(combined.rounds[0].afterFall.ice[firstIce], 1);
+    assert.equal(combined.rounds[0].cracked.filter(cell => cell === firstIce).length, 1);
+    assert.equal(combined.rounds[0].beforeFall.ice[idx(5, 1)], 1);
     assert.equal(new Set(combined.rounds[0].removed).size, combined.rounds[0].removed.length);
+
+    // 达标分已经满足，最后一处双层冰仍须清掉。两个受控首轮依次验证 2 → 1 → 0。
+    const gate = make(5, 1001);
+    gate.score = gate.level.score;
+    gate.ice.fill(0);
+    gate.ice[firstIce] = 2;
+    for (const expected of [1, 0]) {
+        gate.board = make(5, 1001).board;
+        gate.board[firstIce] = piece(Piece.Horizontal);
+        gate.board[right] = piece(Piece.Vertical, 1);
+        const turn = gate.play(swap(firstIce, right));
+        assert.equal(turn.rounds[0].beforeFall.ice[firstIce], expected);
+        assert.equal(turn.rounds[0].afterFall.ice[firstIce], expected);
+        assert.equal(gate.ice[firstIce], expected);
+        assert.equal(Boolean(gate.best), expected === 0);
+    }
     const fallBoard = empty();
     fallBoard[idx(4, 2)] = piece(Piece.Escort);
     fallBoard[idx(4, 1)] = 3;
@@ -149,6 +168,7 @@ function run() {
     })());
     assert.ok(last.play(swap(...matching)).accepted);
     assert.equal(last.result.star, 1);
+    assert.ok(last.ice.some(layers => layers > 0), '收集关的练习冰无需清完');
     const revival = make(0, 1001);
     revival.steps = 1;
     revival.play(swap(38, 39));

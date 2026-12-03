@@ -128,6 +128,33 @@ async function main() {
             const image = await call('Page.captureScreenshot', { format: 'png' });
             fs.writeFileSync(path.join(project, 'temp', name), Buffer.from(image.data, 'base64'));
         }
+        async function checkIceDisplay(match) {
+            const { result, exceptionDetails } = await call('Runtime.evaluate', {
+                expression: `System.import('cc').then(({ director, Label, Sprite }) => {
+                    const ui = director.getScene().getChildByPath('Canvas/Interface');
+                    const play = ui.getChildByPath('Pages/Play');
+                    const palette = ui.getChildByName('SpriteLibrary');
+                    const ice = palette.getChildByName('ice').getComponent(Sprite).spriteFrame;
+                    const deep = palette.getChildByName('ice-deep').getComponent(Sprite).spriteFrame;
+                    const cells = play.getChildByPath('Board/Cells');
+                    return {
+                        cells: Array.from({ length: 64 }, (_, i) => {
+                            const cell = cells.getChildByName('Cell' + i);
+                            const frame = cell.getComponent(Sprite).spriteFrame;
+                            return [cell.getChildByName('IceCount').getComponent(Label).string, frame === deep ? 2 : frame === ice ? 1 : 0];
+                        }),
+                        hud: play.getChildByPath('GoalStrip/Goals').getComponent(Label).string,
+                    };
+                })`,
+                awaitPromise: true,
+                returnByValue: true,
+            });
+            assert.ok(!exceptionDetails, exceptionDetails?.exception?.description ?? exceptionDetails?.text);
+            assert.deepEqual(result.value.cells, match.ice.map(layers => [layers ? String(layers) : '', layers]));
+            const goal = match.goals.find(item => item.name === '清冰');
+            if (goal) assert.ok(result.value.hud.includes(`清冰 ${goal.value} / ${goal.need}`));
+            else assert.ok(!result.value.hud.includes('清冰'));
+        }
         const go = seed => call('Page.navigate', { url: base + '/?seed=' + seed + '&qa=1' });
         await go(1001);
         await waitState(s => s.screen === 'menu', '主菜单');
@@ -188,9 +215,18 @@ async function main() {
         if (campaign) {
             for (let index = 2; index < campaign.length; index++) {
                 await click(0, -347);
-                await waitState(s => s.screen === 'play' && s.index === index, `第 ${index + 1} 关`);
+                const initial = await waitState(s => s.screen === 'play' && s.index === index, `第 ${index + 1} 关`);
                 const { trace, profile, star, delivered } = campaign[index];
-                if (index === 4 || index === 6) await screenshot(`smoke-level-${index + 1}.png`);
+                const hasIce = index >= 2 && index <= 5;
+                const initialIce = [6, 8, 14, 30][index - 2];
+                if (hasIce) {
+                    assert.equal(initial.match.ice.reduce((sum, layers) => sum + layers, 0), initialIce);
+                    assert.equal(initial.match.goals.some(item => item.name === '清冰'), index >= 4);
+                    await checkIceDisplay(initial.match);
+                }
+                if (index === 4 || index === 5 || index === 6) await screenshot(`smoke-level-${index + 1}.png`);
+                let previousIce = initial.match.ice;
+                let cracked = false;
                 for (const { action, score, steps, phase } of trace) {
                     const current = await state();
                     if (current.modal === '目标达成') {
@@ -208,11 +244,27 @@ async function main() {
                         await click(-163, -428);
                         await click(...cell(action.center));
                     }
-                    await waitState(s => s.match.score === score && s.match.steps === steps && s.match.phase === phase,
+                    const updated = await waitState(s => s.match.score === score && s.match.steps === steps && s.match.phase === phase,
                         `第 ${index + 1} 关动作 ${score} 分、剩 ${steps} 步`);
+                    if (hasIce) {
+                        const ice = updated.match.ice;
+                        assert.ok(ice.every((layers, i) => layers <= previousIce[i]), '冰层不能随重力或洗牌移到其他格子');
+                        await checkIceDisplay(updated.match);
+                        if (index === 5 && !cracked && ice.some((layers, i) => previousIce[i] === 2 && layers === 1)) {
+                            cracked = true;
+                            await screenshot('smoke-ice-cracked.png');
+                        }
+                        previousIce = ice;
+                    }
                 }
                 const complete = await waitState(s => s.screen === 'result', `第 ${index + 1} 关结算`);
                 assert.equal(complete.lastResult.star, star);
+                if (index === 4 || index === 5) {
+                    assert.ok(complete.match.ice.every(layers => layers === 0));
+                    assert.deepEqual(complete.lastResult.goals.find(item => item.name === '清冰'),
+                        { name: '清冰', value: initialIce, need: initialIce });
+                }
+                if (index === 5) assert.ok(cracked, '浏览器回放应观察到双层冰减为一层');
                 const escort = complete.match.goals.find(goal => goal.name === '送达');
                 if (escort) assert.equal(escort.value, delivered);
                 for (const [key, value] of Object.entries(profile)) assert.equal(complete.profile[key], value, key);
