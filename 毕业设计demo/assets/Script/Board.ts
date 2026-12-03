@@ -58,7 +58,8 @@ export function runs(board: Board, swapped: number[] = []): Segment[] {
             if (matched.length) found.set(2 * matched[0] + Number(horizontal), { cells: matched, horizontal });
         }
     }
-    return [...found.values()];
+    // Creator 的 Web 构建会降级展开发生在迭代器上的语法，显式转换后再作为数组使用。
+    return Array.from(found.values());
 }
 
 export function canSwap(board: Board, a: number, b: number): boolean {
@@ -109,12 +110,12 @@ export function startBoard(level: Level, random: Random): Board {
 }
 
 export function rebuild(board: Board, random: Random): Board {
-    const fixed = [...board.keys()].filter(i => kind(board[i]) === Piece.Escort).map(i => [i, board[i]] as const);
+    const fixed = Array.from(board.keys()).filter(i => kind(board[i]) === Piece.Escort).map(i => [i, board[i]] as const);
     return fill(fixed, random, true);
 }
 
 export function shuffle(board: Board, random: Random, keepSpecials: boolean): Board | null {
-    const positions = [...board.keys()].filter(i => kind(board[i]) !== Piece.Escort
+    const positions = Array.from(board.keys()).filter(i => kind(board[i]) !== Piece.Escort
         && (!keepSpecials || kind(board[i]) === Piece.Normal));
     for (let attempt = 0; attempt < 20; attempt++) {
         const shuffled = board.slice();
@@ -146,7 +147,7 @@ export function matchWave(board: Board, swapped: number[] = []): Wave {
         const special = longest >= 5 ? Piece.Rainbow : segments.length > 1 ? Piece.Bomb
             : longest === 4 ? (segments[0].horizontal ? Piece.Horizontal : Piece.Vertical) : Piece.Normal;
         if (special === Piece.Normal) continue;
-        const candidates = [...cells].filter(i => kind(board[i]) === Piece.Normal).sort(byCell);
+        const candidates = Array.from(cells).filter(i => kind(board[i]) === Piece.Normal).sort(byCell);
         const crosses = candidates.filter(i => segments.filter(segment => segment.cells.includes(i)).length > 1);
         const straight = segments[0].cells;
         const chosen = [swapped[1], swapped[0], ...crosses, straight[Math.floor((straight.length - 1) / 2)], ...candidates]
@@ -182,7 +183,7 @@ function addEffect(wave: Wave, board: Board, base: number[], extra: number): voi
     for (const cell of region) wave.hits.add(cell);
     const fringe = new Set<number>();
     for (const cell of region) for (const neighbor of neighbors[cell]) fringe.add(neighbor);
-    for (const cell of [...fringe].sort(byCell)) {
+    for (const cell of Array.from(fringe).sort(byCell)) {
         if (!extra) break;
         if (wave.hits.has(cell) || kind(board[cell]) === Piece.Escort || wave.spawn.has(cell)) continue;
         wave.hits.add(cell);
@@ -193,9 +194,9 @@ function addEffect(wave: Wave, board: Board, base: number[], extra: number): voi
 export function combination(board: Board, a: number, b: number): number[] {
     const [first, second] = [kind(board[a]), kind(board[b])];
     if (first === Piece.Rainbow || second === Piece.Rainbow) {
-        if (first === second) return [...board.keys()];
+        if (first === second) return Array.from(board.keys());
         const other = first === Piece.Rainbow ? board[b] : board[a];
-        const colored = [...board.keys()].filter(i => colorOf(board[i]) === colorOf(other));
+        const colored = Array.from(board.keys()).filter(i => colorOf(board[i]) === colorOf(other));
         const type = kind(other);
         if (type === Piece.Normal) return colored;
         const result: number[] = [];
@@ -212,7 +213,7 @@ export function combination(board: Board, a: number, b: number): number[] {
 
 export function closeWave(wave: Wave, board: Board, extra: number): Wave {
     while (true) {
-        const pending = [...wave.hits].filter(i => !wave.activated.has(i) && !wave.spawn.has(i)
+        const pending = Array.from(wave.hits).filter(i => !wave.activated.has(i) && !wave.spawn.has(i)
             && kind(board[i]) > Piece.Normal && kind(board[i]) <= Piece.Rainbow).sort(byCell);
         if (!pending.length) return wave;
         const i = pending[0];

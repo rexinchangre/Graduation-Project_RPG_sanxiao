@@ -154,7 +154,7 @@ export class Match {
         const beforeFall = this.snapshot();
         const { falls, delivered } = gravity(this.board, this.random);
         this.delivered += delivered;
-        return { depth, removed, cracked, spawned: [...wave.spawn.keys()], falls, beforeFall, afterFall: this.snapshot() };
+        return { depth, removed, cracked, spawned: Array.from(wave.spawn.keys()), falls, beforeFall, afterFall: this.snapshot() };
     }
 
     private record(star: Star): Result {

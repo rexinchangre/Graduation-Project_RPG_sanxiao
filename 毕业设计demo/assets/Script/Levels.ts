@@ -65,7 +65,9 @@ export function validateLevels(): void {
             || fixed.some(cell => !valid(cell) || FALLBACK.some(([fallback]) => fallback === cell))
             || new Set(fixed).size !== fixed.length
             || ice.some(cell => !valid(cell)) || new Set(ice).size !== ice.length
-            || escort.some(cell => row(cell) >= 7) || new Set(escort.map(col)).size !== escort.length) {
+            || escort.some(cell => row(cell) >= 7 || FALLBACK.some(([required]) => row(required) < 7
+                && col(cell) === col(required) && row(cell) <= row(required)))
+            || new Set(escort.map(col)).size !== escort.length) {
             throw new Error(`L${level.id} 配置无效`);
         }
     }

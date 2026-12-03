@@ -122,6 +122,21 @@ function run() {
     const storedCd = aid.cd.bomb;
     assert.equal(aid.play(bomb(20)).accepted, false);
     assert.equal(aid.cd.bomb, storedCd);
+    const stalled = make(0, 1001, character);
+    stalled.board.fill(0);
+    const stalledBefore = stalled.snapshot();
+    assert.equal(stalled.play({ kind: 'shuffle' }).accepted, false);
+    assert.deepEqual(stalled.snapshot(), stalledBefore);
+    stalled.recoverBoard();
+    assert.ok(stable(stalled.board));
+    const capped = make(0, 1001, character);
+    // 连续补入同色，强制第 8 轮之后仍存在匹配。
+    capped.random = () => 0;
+    capped.board.fill(0);
+    const bounded = capped.play(bomb(27));
+    assert.equal(bounded.rounds.length, 8);
+    assert.ok(bounded.rearranged && stable(capped.board));
+    assert.equal(capped.score, bounded.rounds[7].afterFall.score);
 
     const last = make(2, 1001);
     last.steps = 1;
@@ -206,20 +221,30 @@ function run() {
         const save = memory();
         let campaign = new ProfileStore(save);
         const stars = [];
+        const replaysForBrowser = [];
         for (const index of LEVELS.keys()) {
             assert.ok(openLevel(campaign.current, index));
             const game = make(index, seed, campaign.current);
             let attempts = 0;
+            const trace = [];
             while (!game.result) {
                 assert.ok(attempts++ < 120);
                 if (game.phase === 'revive') game.resolveRevive(true);
                 if (game.phase === 'victory-choice') game.continueChasing();
-                assert.ok(game.play(choose(game)).accepted);
+                const fixed = replays.find(([value]) => value === seed)[1][index]?.[trace.length];
+                const action = fixed ? (fixed[1] === null ? bomb(fixed[0]) : swap(fixed[0], fixed[1])) : choose(game);
+                assert.ok(game.play(action).accepted);
+                trace.push({ action, score: game.score, steps: game.steps, phase: game.phase });
             }
             assert.ok(game.result.star, `第 ${index + 1} 关没有走通`);
             stars.push(game.result.star);
             campaign.settle(game.result);
             campaign = new ProfileStore(save);
+            replaysForBrowser.push({ trace, star: game.result.star, delivered: game.delivered,
+                profile: { experience: campaign.current.experience, gold: campaign.current.gold, books: campaign.current.books } });
+        }
+        if (seed === 1001 && process.argv.includes('--record')) {
+            fs.writeFileSync(path.join(scratch, 'browser-replay-1001.json'), JSON.stringify(replaysForBrowser));
         }
         assert.equal(Object.keys(campaign.current.progress).length, 8);
         console.log(`种子 ${seed} 空档连续通关并逐关重载存档，星数 ${stars.join('/')}`);
